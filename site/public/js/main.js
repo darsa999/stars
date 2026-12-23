@@ -1,9 +1,10 @@
 import { HEROES } from './stories.js';
+import { WORKS } from './works.js';
 import { CARDS, ROLES, DATES } from './explain.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const el = (t, p = {}, ...c) => { const e = Object.assign(document.createElement(t), p); e.append(...c.filter(x => x != null)); return e; };
 let world = null; const W = f => world && f(world);
-const views = ['home', 'stories', 'write', 'law'];
+const views = ['home', 'stories', 'works', 'write', 'law'];
 
 /* ---------- მარშრუტი ---------- */
 let cur = ''; const homeStation = () => { const g = $('#grow').getBoundingClientRect(); return g.top < innerHeight * .55 ? 'rose' : 'home'; };
@@ -12,9 +13,10 @@ async function route() {
   const [v = '', a, b] = location.hash.replace(/^#\/?/, '').split('/'), name = views.includes(v) ? v : 'home', changed = name !== cur; cur = name;
   for (const x of views) $('#' + x).hidden = x !== name; document.body.dataset.view = name;
   $$('nav a').forEach(n => n.getAttribute('href') === '#/' + name ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current'));
-  if (changed) { scrollTo(0, 0); document.title = ({ home: '', stories: 'გმირები · ', write: 'შენი ისტორია · ', law: 'კანონი · ' })[name] + 'ერთგული ვარსკვლავი'; }
+  if (changed) { scrollTo(0, 0); document.title = ({ home: '', stories: 'გმირები · ', works: 'ნაწარმოებები · ', write: 'შენი ისტორია · ', law: 'კანონი · ' })[name] + 'ერთგული ვარსკვლავი'; }
   if (name === 'home') scroll(); else W(w => w.go(name));
   if (name === 'stories') hero(Math.max(0, HEROES.findIndex(h => h.id === a)));
+  if (name === 'works') book(a);
   if (name === 'write' && changed) wall();
   if (name === 'law') { const ex = a === 'explain'; $('#full').hidden = ex; $('#exp').hidden = !ex; $('#t-full').setAttribute('aria-selected', !ex); $('#t-exp').setAttribute('aria-selected', ex); if (!ex) await showDoc(a || doc?.key || 'base', b); }
 }
@@ -32,6 +34,19 @@ const goHero = i => { location.hash = '#/stories/' + HEROES[(i + HEROES.length) 
 $('.dots').append(...HEROES.map((h, i) => el('button', { type: 'button', textContent: h.name, onclick: () => goHero(i) })));
 addEventListener('keydown', e => { if (cur !== 'stories' || e.target.matches('input,textarea,select')) return; if (e.key === 'ArrowRight') goHero(hi + 1); if (e.key === 'ArrowLeft') goHero(hi - 1); });
 { let x0 = null; const s = $('#stories'); s.addEventListener('pointerdown', e => { x0 = e.target.closest('article,button') ? null : e.clientX; }); s.addEventListener('pointerup', e => { if (x0 != null && Math.abs(e.clientX - x0) > 50) goHero(hi + (e.clientX < x0 ? 1 : -1)); x0 = null; }); s.style.touchAction = 'pan-y'; }
+
+/* ---------- ნაწარმოებები ---------- */
+// თუ სურათის ფაილი არ არსებობს, რჩება ლამაზი ცარიელი ჩარჩო
+const pic = w => { const f = el('span', { className: 'pic' }), i = el('img', { alt: w.pic, width: 1200, height: 800 }); i.onerror = () => i.remove(); i.src = `/img/works/${w.id}.jpg`; f.append(i); return f; };
+// სია პირველ გახსნაზე იქმნება, რომ მთავარმა გვერდმა სურათები ტყუილად არ ჩატვირთოს
+const shelf = () => $('#books').childElementCount || $('#books').append(...WORKS.map(w => el('a', { className: 'bk', href: '#/works/' + w.id }, pic(w), el('span', { className: 'tx' }, el('strong', { textContent: w.title }), el('span', { className: 'by', textContent: w.author }), el('span', { textContent: w.line })))));
+let open = null;
+function book(id) {
+  const i = WORKS.findIndex(w => w.id === id), w = WORKS[i], was = open; $('#shelf').hidden = $('#motto2').hidden = !!w; $('#book').hidden = !w; if (w) document.title = `${w.title} · ერთგული ვარსკვლავი`; else document.title = 'ნაწარმოებები · ერთგული ვარსკვლავი';
+  open = w?.id ?? null; if (was !== open) scrollTo(0, 0); if (!w) return shelf(); const next = WORKS[(i + 1) % WORKS.length], links = w.src.flatMap(([t, u], k) => [k ? ', ' : '', el('a', { href: u, target: '_blank', rel: 'noopener', textContent: t })]);
+  $('#book').replaceChildren(el('a', { className: 'lnk', href: '#/works', textContent: 'ყველა ნაწარმოები' }), pic(w), el('h1', { textContent: w.title }), el('p', { className: 'by', textContent: `${w.author}. ${w.kind}` }), w.intro ? el('p', { className: 'intro', textContent: w.intro }) : '',
+    el('div', { className: w.verse ? 'body verse' : 'body' }, ...w.text.map(t => el('p', { textContent: t }))), el('p', { className: 'note', textContent: w.note }), el('p', { className: 'note' }, ...links), el('a', { className: 'btn', href: '#/works/' + next.id, textContent: `შემდეგი: ${next.title}` }));
+}
 
 /* ---------- შენი ისტორია ---------- */
 const F = $('#story'), MIN = 80, store = { get(k, d) { try { return JSON.parse(localStorage[k]) ?? d; } catch { return d; } }, set(k, v) { try { localStorage[k] = JSON.stringify(v); } catch { } } };

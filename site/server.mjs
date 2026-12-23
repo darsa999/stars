@@ -1,7 +1,7 @@
 // სერვერი დამოკიდებულებების გარეშე: node server.mjs  (PORT, HOST, DATA_DIR გარემოს ცვლადებით)
 import http from 'node:http'; import { readFile, writeFile, rename, mkdir } from 'node:fs/promises'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { check, limited, open } from './story.mjs';
 const ROOT = path.dirname(fileURLToPath(import.meta.url)), PUB = path.join(ROOT, 'public'), DATA = process.env.DATA_DIR || path.join(ROOT, 'data'), DB = path.join(DATA, 'stories.json');
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
 await mkdir(path.join(DATA, 'photos'), { recursive: true });
 const read = async () => { try { return JSON.parse(await readFile(DB, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return []; throw e; } };
 let q = Promise.resolve(); const locked = f => (q = q.then(f, f));

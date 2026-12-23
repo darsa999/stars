@@ -36,6 +36,17 @@ const box = (w, h, d, c, o = {}) => solid(new THREE.BoxGeometry(w, h, d), { colo
 const at = (m, x, y, z, rx = 0, ry = 0, rz = 0) => (m.position.set(x, y, z), m.rotation.set(rx, ry, rz), m);
 const grp = (...m) => { const g = new THREE.Group(); g.add(...m); return g; };
 
+// გადაშლილი წიგნი: ფურცლის ზედაპირი h(x) ტალღაა, სტრიქონები მასზეა დაფენილი
+function openBook() {
+  const g = new THREE.Group(), h = x => .05 + .1 * Math.sin(Math.PI * Math.pow(x / .62, .55)) * (1 - x * .5), D = .8, ink = [];
+  g.add(at(box(1.34, .025, D + .06, '#a83c38'), 0, .012, 0));
+  for (const s of [-1, 1]) {
+    const S = new THREE.Shape(); S.moveTo(0, .02); for (let i = 0; i <= 18; i++) S.lineTo(s * i / 18 * .62, h(i / 18 * .62)); S.lineTo(s * .62, .02); const e = new THREE.ExtrudeGeometry(S, { depth: D, bevelEnabled: false }); e.translate(0, 0, -D / 2); g.add(solid(e, { color: '#f8edd2', side: THREE.DoubleSide, roughness: .9 }, { rimS: .1 }));
+    for (let k = 0; k < 9; k++) { const w = k === 8 ? .24 : .46, l = new THREE.PlaneGeometry(w, .016, 12, 1).rotateX(-Math.PI / 2), q = l.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i) + w / 2 + .08; q.setXYZ(i, s > 0 ? x : x - .62, h(s > 0 ? x : .62 - x) + .004, q.getZ(i) - .29 + k * .072); } l.computeVertexNormals(); ink.push(solid(l, { color: '#6a5b52', side: THREE.DoubleSide }, { rimS: 0 })); }
+  }
+  g.add(...ink); return g;
+}
+
 /* ---------- გმირების რეკვიზიტი ---------- */
 const lamp = (h = 1.7, c = '#ffcf7a') => { const l = at(solid(new THREE.SphereGeometry(.11, 16, 12), { color: c, emissive: c, emissiveIntensity: 1.6 }), 0, h, 0), gl = glow(c, 1.7, .5); gl.position.y = h; const g = grp(at(cyl(.025, .045, h, '#2b3340', { metalness: .5, roughness: .5 }), 0, h / 2, 0), l, gl, at(cyl(.02, .17, .1, '#2b3340'), 0, h + .15, 0), at(cyl(.09, .11, .08, '#2b3340'), 0, .04, 0)); g.userData.tick = t => { const f = .85 + .15 * Math.sin(t * 2.1) * Math.sin(t * 7.3); l.material.emissiveIntensity = 1.7 * f; gl.material.opacity = .5 * f; }; return g; };
 const pine = (s, snow) => { const g = new THREE.Group(); g.add(at(cyl(.04, .06, .25, '#5b3b26'), 0, .12, 0)); for (let i = 0; i < 3; i++) { g.add(at(cyl(.02, .32 - i * .08, .42, '#24564a', {}, 9), 0, .4 + i * .25, 0)); if (snow) g.add(at(cyl(.015, .22 - i * .06, .26, '#eaf4fa', {}, 9), 0, .5 + i * .25, 0)); } g.scale.setScalar(s); return g; };
@@ -68,7 +79,7 @@ export class World {
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(38, 1, .1, 160); this.t = 0; this.mouse = V(); this.mx = V(); this.anim = []; this.st = {}; this.bloomP = 0; this.growT = 0; this.active = 0; this.ringA = 0; this.starFill = 0;
     this.scene.add(new THREE.HemisphereLight('#7fa6d8', '#2a2f45', 1.15)); const key = new THREE.DirectionalLight('#cfe2ff', 2.1); key.position.set(-5, 7, 5); this.scene.add(key); const back = new THREE.DirectionalLight('#ffc98a', 1.5); back.position.set(6, 4, -6); this.scene.add(back);
     this.pl = [new THREE.PointLight('#ffb35c', 0, 14, 1.6), new THREE.PointLight('#ff6f95', 0, 12, 1.6)]; this.scene.add(...this.pl);
-    this.active = this.ringA = hero; this.mk = { home: () => this.home(), rose: () => this.roseStation(), stories: () => this.ring(), write: () => this.writeStation(), law: () => this.lawStation() };
+    this.active = this.ringA = hero; this.mk = { home: () => this.home(), rose: () => this.roseStation(), stories: () => this.ring(), write: () => this.writeStation(), law: () => this.lawStation(), works: () => this.worksStation() };
     this.sky(); this.go(start, true);
     this.comp = new EffectComposer(r, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: small ? 2 : 4 })); this.comp.addPass(new RenderPass(this.scene, this.cam)); this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .42, .7, .82); this.comp.addPass(this.bloom); this.comp.addPass(new OutputPass()); this.fxaa = new FXAAPass(); this.fxaa.enabled = false; this.comp.addPass(this.fxaa);
     // სუსტ ვიდეობარათზე ავტომატურად ვამსუბუქებთ: ჯერ კიდეების გლუვობას, მერე გარჩევადობას
@@ -149,6 +160,13 @@ export class World {
     g.add(planet(2.6, '#2b3a54', '#5b7186', { craters: 7, rough: .03 }), grass(2.6, 4200, .62, { a: '#2f7a52', b: '#9fd07a', h: .11 }));
     const L = lamp(2.15, '#ffc065'); L.position.set(-.5, -.06, -.1); L.children[2].scale.setScalar(3.2); g.add(L); const d = dog({ pose: 'lie', sleep: true, coat: '#d9b27a', belly: '#fbf0d8', ear: '#9a5f33', tag: true, fur: .05 }); d.position.set(.34, -.03, .12); d.rotation.y = -1.05; g.add(d); reveal(d);
     const bk = new THREE.Group(); [['#a83c38', .5, .07], ['#2f7a55', .44, .06], ['#d49a35', .4, .055]].forEach(([c, w, h], i) => { bk.add(at(grp(box(w, h, w * .72, c), at(box(w * .96, h * .66, w * .7, '#f5ead0'), .02, 0, .008)), 0, .035 + i * .066, 0, 0, i * .35)); }); at(bk, -.82, -.1, .42, 0, .4, .1); g.add(bk); this.anim.push([g, L.userData.tick], [g, d.userData.tick]);
+  }
+  worksStation() { // პატარა უფლისწული და ძაღლი გადაშლილ წიგნთან
+    const g = this.station('works', 300, { cam: [0, 1.5, 6.4], look: [0, .8, 0], shift: [.31, .3], light: [[.1, 1.9, 1.7], '#ffc46e', 8], glow: ['#7a8fd0', .5, [.35, .05, -1]], mob: 1.3 });
+    g.add(planet(3, '#2c4257', '#5f8390', { craters: 6, rough: .03 }), grass(3, 4800, .6, { a: '#2f7a5a', b: '#b4dc84', h: .12 }));
+    const p = prince({ pose: 'sit', wind: -1 }); p.position.set(-.38, -.04, -.25); p.rotation.y = .3; g.add(p); const d = dog({ pose: 'lie', coat: '#f0e2c8', belly: '#fffaf0', ear: '#a8683a', mask: '#fffaf0', tag: true, fur: .05, tip: '#a8683a' }); d.position.set(.52, -.07, -.05); d.rotation.y = -.75; g.add(d); reveal(p, d);
+    const b = openBook(); at(b, .02, -.09, .82, .3, .06, 0); g.add(b); const s = star(.1); g.add(s); const pile = new THREE.Group(); [['#2f5f8a', .42, .06], ['#c4553a', .38, .07], ['#d9a441', .34, .05]].forEach(([c, w, h], i) => pile.add(at(grp(box(w, h, w * .72, c), at(box(w * .96, h * .66, w * .7, '#f5ead0'), .02, 0, .008)), 0, .04 + i * .064, 0, 0, i * .4 - .2))); at(pile, -1.02, -.2, .3, 0, .3, .24); g.add(pile);
+    this.anim.push([g, p.userData.tick], [g, d.userData.tick], [g, t => { s.position.set(.78 + .08 * Math.sin(t * .7), 1.2 + .05 * Math.sin(t * 1.4), .1); s.rotation.y = Math.sin(t * .8) * .7; s.userData.lit(.7 + .3 * Math.sin(t * 2)); }]);
   }
   writeStation() {
     const g = this.station('write', 180, { cam: [0, 1.45, 6.6], look: [0, 1.25, 0], shift: [.29, .23], light: [[.7, 2.3, 1.4], '#ffce78', 12], glow: ['#d8a04e', .5, [.35, .1, -1]], mob: 1.3 });
